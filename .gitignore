@@ -1,0 +1,30 @@
+# Private planning documents (kept locally, not published)
+DurableFlow architecture.pdf
+DurableFlow build plan.pdf
+DurableFlow-build-plan.md
+
+# Local Claude Code settings
+.claude/settings.local.json
+
+# Go build output
+/bin/
+/dist/
+*.exe
+*.test
+*.out
+coverage.*
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+
+# Editors and OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+
+# UI (Phase 8)
+ui/node_modules/
+ui/dist/
