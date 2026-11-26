@@ -1,0 +1,18 @@
+# Replica-kill chaos: layered on docker-compose.yml + docker-compose.chaos.yml.
+# Two dfserver replicas behind Envoy; workers reach Envoy through Toxiproxy.
+#   go run ./test/chaos --replicas 2
+services:
+  dfserver:
+    ports: !reset []
+    scale: 2
+
+  envoy:
+    image: envoyproxy/envoy:distroless-v1.39.6
+    command: ["-c", "/etc/envoy/envoy.yaml", "--log-level", "warn"]
+    volumes: ["./envoy.yaml:/etc/envoy/envoy.yaml:ro"]
+    ports: ["27233:7233"]
+    networks: [app]
+    depends_on: [dfserver]
+
+  toxiproxy:
+    volumes: !override ["./toxiproxy-scale.json:/config/toxiproxy.json:ro"]

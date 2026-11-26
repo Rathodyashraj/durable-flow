@@ -1,0 +1,67 @@
+syntax = "proto3";
+
+package durableflow.v1;
+
+import "durableflow/v1/common.proto";
+import "google/protobuf/duration.proto";
+
+option go_package = "github.com/Rathodyashraj/durable-flow/gen/durableflow/v1;dfv1";
+
+// Command is a decision a workflow task returns. The server turns each
+// command into history events (and tasks/timers) in one transaction.
+message Command {
+  oneof attributes {
+    ScheduleActivityTaskCommand schedule_activity_task = 1;
+    RequestCancelActivityTaskCommand request_cancel_activity_task = 2;
+    StartTimerCommand start_timer = 3;
+    CancelTimerCommand cancel_timer = 4;
+    CompleteWorkflowExecutionCommand complete_workflow_execution = 5;
+    FailWorkflowExecutionCommand fail_workflow_execution = 6;
+    CancelWorkflowExecutionCommand cancel_workflow_execution = 7;
+    RecordMarkerCommand record_marker = 8;
+  }
+}
+
+message ScheduleActivityTaskCommand {
+  string activity_id = 1;
+  string activity_type = 2;
+  // Empty means the workflow's own task queue.
+  string task_queue = 3;
+  Payloads input = 4;
+  google.protobuf.Duration schedule_to_close_timeout = 5;
+  google.protobuf.Duration start_to_close_timeout = 6;
+  google.protobuf.Duration heartbeat_timeout = 7;
+  RetryPolicy retry_policy = 8;
+  map<string, string> header = 9;
+}
+
+message RequestCancelActivityTaskCommand {
+  int64 scheduled_event_id = 1;
+}
+
+message StartTimerCommand {
+  string timer_id = 1;
+  google.protobuf.Duration start_to_fire_timeout = 2;
+}
+
+message CancelTimerCommand {
+  string timer_id = 1;
+}
+
+message CompleteWorkflowExecutionCommand {
+  Payloads result = 1;
+}
+
+message FailWorkflowExecutionCommand {
+  Failure failure = 1;
+}
+
+message CancelWorkflowExecutionCommand {
+  Payloads details = 1;
+}
+
+message RecordMarkerCommand {
+  string marker_name = 1;
+  map<string, Payloads> details = 2;
+  Failure failure = 3;
+}

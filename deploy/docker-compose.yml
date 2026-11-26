@@ -1,0 +1,128 @@
+# Default profile: Postgres, one dfserver, FakePay, one payment worker.
+#   docker compose -f deploy/docker-compose.yml up -d --build --wait
+# Observability (Jaeger, Prometheus, Grafana, postgres-exporter):
+#   make up-obs   → Grafana http://localhost:3001, Jaeger http://localhost:16686, Prometheus http://localhost:9092
+# Chaos: deploy/docker-compose.chaos.yml (make chaos).
+name: durableflow
+
+x-go-build: &go-build
+  context: ..
+  dockerfile: deploy/Dockerfile
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: df
+      POSTGRES_PASSWORD: df
+      POSTGRES_DB: durableflow
+    ports: ["5432:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres-init:/docker-entrypoint-initdb.d:ro
+    networks: [data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U df -d durableflow"]
+      interval: 2s
+      retries: 30
+
+  dfserver:
+    build: { <<: *go-build, args: { TARGET: ./cmd/dfserver } }
+    environment:
+      DF_DB_URL: postgres://df:df@postgres:5432/durableflow?sslmode=disable
+      DF_TOKEN_KEYS: ${DF_TOKEN_KEYS:-local:change-me-local-dev-key}
+      DF_LOG_LEVEL: info
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-} # traces on when set (make up-obs)
+    ports: ["7233:7233"]
+    networks: [app, data]
+    depends_on:
+      postgres: { condition: service_healthy }
+    healthcheck:
+      test: ["NONE"]
+    restart: unless-stopped
+
+  fakepay:
+    build: { <<: *go-build, args: { TARGET: ./cmd/fakepay } }
+    environment:
+      FAKEPAY_DB_URL: postgres://df:df@postgres:5432/fakepay?sslmode=disable
+      FAKEPAY_ADDR: ":8090"
+    ports: ["8090:8090"]
+    networks: [app, data]
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: unless-stopped
+
+  worker:
+    build: { <<: *go-build, args: { TARGET: ./examples/payment_saga/worker } }
+    environment:
+      DF_ADDRESS: http://dfserver:7233
+      FAKEPAY_URL: http://fakepay:8090
+      METRICS_ADDR: ":9464"
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      WORKFLOW_POLLERS: ${WORKFLOW_POLLERS:-0} # 0 = SDK default (2)
+      ACTIVITY_POLLERS: ${ACTIVITY_POLLERS:-0} # 0 = SDK default (4)
+    networks: [app] # cannot reach Postgres: workers only talk to the API
+    depends_on: [dfserver, fakepay]
+    restart: unless-stopped
+
+  # ---- profile: ui (make up includes it) ----
+  ui:
+    build: { context: ../ui }
+    profiles: [ui]
+    environment:
+      DF_UPSTREAM: dfserver:7233
+    ports: ["8080:8080"]
+    networks: [app]
+    depends_on: [dfserver]
+
+  # ---- profile: observability ----
+  jaeger:
+    image: jaegertracing/jaeger:2.11.0 # all-in-one; receives OTLP on 4317/4318
+    profiles: [observability]
+    ports: ["16686:16686", "4318:4318"] # UI; OTLP/HTTP for host processes
+    networks: [app]
+
+  prometheus:
+    image: prom/prometheus:v3.7.3
+    profiles: [observability]
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=7d"]
+    volumes: ["./prometheus.yml:/etc/prometheus/prometheus.yml:ro"]
+    ports: ["9092:9090"]
+    networks: [app, data]
+
+  postgres-exporter:
+    image: quay.io/prometheuscommunity/postgres-exporter:v0.18.0
+    profiles: [observability]
+    environment:
+      DATA_SOURCE_NAME: postgresql://df:df@postgres:5432/durableflow?sslmode=disable
+    networks: [data]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  grafana:
+    image: grafana/grafana:12.2.0
+    profiles: [observability]
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin # local demo only
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/server.json
+      GF_RENDERING_SERVER_URL: http://renderer:8081/render # PNG export, e.g. for the README screenshots
+      GF_RENDERING_CALLBACK_URL: http://grafana:3000/
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports: ["3001:3000"]
+    networks: [app]
+
+  renderer:
+    image: grafana/grafana-image-renderer:v5.12.10
+    profiles: [observability]
+    networks: [app]
+
+networks:
+  app: {}
+  data: {}
+
+volumes:
+  pgdata: {}

@@ -1,0 +1,27 @@
+syntax = "proto3";
+
+package durableflow.v1;
+
+option go_package = "github.com/Rathodyashraj/durable-flow/gen/durableflow/v1;dfv1";
+
+// TaskToken identifies one attempt of one task. Workers treat it as opaque.
+// The server fences every response with it: a completion only applies if the
+// run still has this task at this attempt (and, for workflow tasks, this
+// started event), so a zombie worker's late reply is rejected.
+message TaskToken {
+  string namespace = 1;
+  string run_id = 2;
+  // 1 = workflow task, 2 = activity task.
+  int32 kind = 3;
+  int64 scheduled_event_id = 4;
+  int64 started_event_id = 5;
+  int32 attempt = 6;
+}
+
+// SignedTaskToken is what goes on the wire: an HMAC-SHA256 over token,
+// keyed by key_id so keys can rotate without breaking in-flight tasks.
+message SignedTaskToken {
+  string key_id = 1;
+  bytes token = 2;
+  bytes mac = 3;
+}

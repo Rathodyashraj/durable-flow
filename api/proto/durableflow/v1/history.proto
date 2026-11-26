@@ -1,0 +1,225 @@
+syntax = "proto3";
+
+package durableflow.v1;
+
+import "durableflow/v1/common.proto";
+import "google/protobuf/duration.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/Rathodyashraj/durable-flow/gen/durableflow/v1;dfv1";
+
+// History is a run's complete event list (golden files, replay tests, export).
+message History {
+  repeated HistoryEvent events = 1;
+}
+
+// HistoryEvent is one immutable entry in a run's append-only history.
+// History is the entire server–SDK contract: only ever add optional fields.
+message HistoryEvent {
+  // 1-based, gap-free within a run.
+  int64 event_id = 1;
+  google.protobuf.Timestamp event_time = 2;
+
+  oneof attributes {
+    WorkflowExecutionStarted workflow_execution_started = 10;
+    WorkflowTaskScheduled workflow_task_scheduled = 11;
+    WorkflowTaskStarted workflow_task_started = 12;
+    WorkflowTaskCompleted workflow_task_completed = 13;
+    WorkflowTaskTimedOut workflow_task_timed_out = 14;
+    WorkflowTaskFailed workflow_task_failed = 15;
+
+    ActivityTaskScheduled activity_task_scheduled = 20;
+    ActivityTaskStarted activity_task_started = 21;
+    ActivityTaskCompleted activity_task_completed = 22;
+    ActivityTaskFailed activity_task_failed = 23;
+    ActivityTaskTimedOut activity_task_timed_out = 24;
+    ActivityTaskCancelRequested activity_task_cancel_requested = 25;
+    ActivityTaskCanceled activity_task_canceled = 26;
+
+    TimerStarted timer_started = 30;
+    TimerFired timer_fired = 31;
+    TimerCanceled timer_canceled = 32;
+
+    WorkflowExecutionSignaled workflow_execution_signaled = 40;
+    WorkflowExecutionCancelRequested workflow_execution_cancel_requested = 41;
+
+    MarkerRecorded marker_recorded = 50;
+
+    WorkflowExecutionCompleted workflow_execution_completed = 60;
+    WorkflowExecutionFailed workflow_execution_failed = 61;
+    WorkflowExecutionCanceled workflow_execution_canceled = 62;
+    WorkflowExecutionTerminated workflow_execution_terminated = 63;
+    WorkflowExecutionTimedOut workflow_execution_timed_out = 64;
+  }
+}
+
+// ---- Workflow lifecycle and workflow tasks ----
+
+message WorkflowExecutionStarted {
+  string workflow_type = 1;
+  string task_queue = 2;
+  Payloads input = 3;
+  // Zero means no run timeout.
+  google.protobuf.Duration run_timeout = 4;
+  // Propagated context, e.g. W3C "traceparent".
+  map<string, string> header = 5;
+  google.protobuf.Duration workflow_task_timeout = 6;
+  string identity = 7;
+  string request_id = 8;
+}
+
+message WorkflowTaskScheduled {
+  string task_queue = 1;
+  google.protobuf.Duration start_to_close_timeout = 2;
+  int32 attempt = 3;
+}
+
+message WorkflowTaskStarted {
+  int64 scheduled_event_id = 1;
+  string identity = 2;
+}
+
+message WorkflowTaskCompleted {
+  int64 scheduled_event_id = 1;
+  int64 started_event_id = 2;
+  string identity = 3;
+}
+
+message WorkflowTaskTimedOut {
+  int64 scheduled_event_id = 1;
+  int64 started_event_id = 2;
+}
+
+message WorkflowTaskFailed {
+  int64 scheduled_event_id = 1;
+  int64 started_event_id = 2;
+  // e.g. "NonDeterminism", "WorkflowPanic".
+  string cause = 3;
+  Failure failure = 4;
+  string identity = 5;
+}
+
+// ---- Activities ----
+
+message ActivityTaskScheduled {
+  // Deterministic per-run sequence ID assigned by the SDK ("1", "2", ...).
+  string activity_id = 1;
+  string activity_type = 2;
+  string task_queue = 3;
+  Payloads input = 4;
+  google.protobuf.Duration schedule_to_close_timeout = 5;
+  google.protobuf.Duration start_to_close_timeout = 6;
+  google.protobuf.Duration heartbeat_timeout = 7;
+  RetryPolicy retry_policy = 8;
+  int64 workflow_task_completed_event_id = 9;
+  map<string, string> header = 10;
+}
+
+// Written lazily, only when the activity finally closes, so retries add no events.
+message ActivityTaskStarted {
+  int64 scheduled_event_id = 1;
+  string identity = 2;
+  int32 attempt = 3;
+  Failure last_failure = 4;
+}
+
+message ActivityTaskCompleted {
+  int64 scheduled_event_id = 1;
+  int64 started_event_id = 2;
+  Payloads result = 3;
+  string identity = 4;
+}
+
+message ActivityTaskFailed {
+  int64 scheduled_event_id = 1;
+  int64 started_event_id = 2;
+  Failure failure = 3;
+  string identity = 4;
+}
+
+message ActivityTaskTimedOut {
+  int64 scheduled_event_id = 1;
+  int64 started_event_id = 2;
+  TimeoutType timeout_type = 3;
+  Failure last_failure = 4;
+}
+
+message ActivityTaskCancelRequested {
+  int64 scheduled_event_id = 1;
+  int64 workflow_task_completed_event_id = 2;
+}
+
+message ActivityTaskCanceled {
+  int64 scheduled_event_id = 1;
+  int64 started_event_id = 2;
+  Payloads details = 3;
+  string identity = 4;
+}
+
+// ---- Timers ----
+
+message TimerStarted {
+  // Deterministic per-run sequence ID assigned by the SDK.
+  string timer_id = 1;
+  google.protobuf.Duration start_to_fire_timeout = 2;
+  int64 workflow_task_completed_event_id = 3;
+}
+
+message TimerFired {
+  string timer_id = 1;
+  int64 started_event_id = 2;
+}
+
+message TimerCanceled {
+  string timer_id = 1;
+  int64 started_event_id = 2;
+  int64 workflow_task_completed_event_id = 3;
+}
+
+// ---- External inputs ----
+
+message WorkflowExecutionSignaled {
+  string signal_name = 1;
+  Payloads input = 2;
+  string identity = 3;
+}
+
+message WorkflowExecutionCancelRequested {
+  string reason = 1;
+  string identity = 2;
+}
+
+// ---- Markers (versioning, side effects) ----
+
+message MarkerRecorded {
+  // e.g. "Version", "SideEffect".
+  string marker_name = 1;
+  map<string, Payloads> details = 2;
+  int64 workflow_task_completed_event_id = 3;
+  Failure failure = 4;
+}
+
+// ---- Close events ----
+
+message WorkflowExecutionCompleted {
+  Payloads result = 1;
+  int64 workflow_task_completed_event_id = 2;
+}
+
+message WorkflowExecutionFailed {
+  Failure failure = 1;
+  int64 workflow_task_completed_event_id = 2;
+}
+
+message WorkflowExecutionCanceled {
+  Payloads details = 1;
+  int64 workflow_task_completed_event_id = 2;
+}
+
+message WorkflowExecutionTerminated {
+  string reason = 1;
+  Payloads details = 2;
+  string identity = 3;
+}
+
+message WorkflowExecutionTimedOut {}

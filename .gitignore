@@ -28,3 +28,4 @@ coverage.*
 # UI (Phase 8)
 ui/node_modules/
 ui/dist/
+/chaos-results/

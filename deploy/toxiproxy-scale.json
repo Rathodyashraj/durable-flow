@@ -1,0 +1,4 @@
+[
+  { "name": "postgres", "listen": "0.0.0.0:15432", "upstream": "postgres:5432", "enabled": true },
+  { "name": "dfserver", "listen": "0.0.0.0:17233", "upstream": "envoy:7233", "enabled": true }
+]

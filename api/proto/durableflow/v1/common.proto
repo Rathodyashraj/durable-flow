@@ -1,0 +1,67 @@
+syntax = "proto3";
+
+package durableflow.v1;
+
+import "google/protobuf/duration.proto";
+
+option go_package = "github.com/Rathodyashraj/durable-flow/gen/durableflow/v1;dfv1";
+
+// Payload is one opaque, SDK-encoded value. The server never decodes it.
+message Payload {
+  // e.g. "encoding" -> "json/plain".
+  map<string, bytes> metadata = 1;
+  bytes data = 2;
+}
+
+// Payloads is an ordered list of values, e.g. a function's arguments.
+message Payloads {
+  repeated Payload payloads = 1;
+}
+
+// WorkflowExecution identifies a run. An empty run_id means "the latest run".
+message WorkflowExecution {
+  string workflow_id = 1;
+  string run_id = 2;
+}
+
+message RetryPolicy {
+  google.protobuf.Duration initial_interval = 1;
+  double backoff_coefficient = 2;
+  // Zero means no cap.
+  google.protobuf.Duration maximum_interval = 3;
+  // Zero means unlimited (bounded by schedule-to-close).
+  int32 maximum_attempts = 4;
+  repeated string non_retryable_error_types = 5;
+}
+
+// Failure is a structured error produced by workflow or activity code.
+message Failure {
+  string message = 1;
+  // Application error type, matched against RetryPolicy.non_retryable_error_types.
+  string type = 2;
+  bool non_retryable = 3;
+  string stack_trace = 4;
+  Payloads details = 5;
+  Failure cause = 6;
+  // True when produced from a plain language error (e.g. a Go fmt.Errorf
+  // wrapper) rather than an application error. SDKs decode it as a
+  // transparent wrapper so type checks reach the cause.
+  bool generic = 7;
+}
+
+enum WorkflowExecutionStatus {
+  WORKFLOW_EXECUTION_STATUS_UNSPECIFIED = 0;
+  WORKFLOW_EXECUTION_STATUS_RUNNING = 1;
+  WORKFLOW_EXECUTION_STATUS_COMPLETED = 2;
+  WORKFLOW_EXECUTION_STATUS_FAILED = 3;
+  WORKFLOW_EXECUTION_STATUS_CANCELED = 4;
+  WORKFLOW_EXECUTION_STATUS_TERMINATED = 5;
+  WORKFLOW_EXECUTION_STATUS_TIMED_OUT = 6;
+}
+
+enum TimeoutType {
+  TIMEOUT_TYPE_UNSPECIFIED = 0;
+  TIMEOUT_TYPE_START_TO_CLOSE = 1;
+  TIMEOUT_TYPE_SCHEDULE_TO_CLOSE = 2;
+  TIMEOUT_TYPE_HEARTBEAT = 3;
+}

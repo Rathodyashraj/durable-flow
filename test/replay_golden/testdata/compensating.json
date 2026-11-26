@@ -1,0 +1,296 @@
+{
+  "events": [
+    {
+      "eventId": "1",
+      "eventTime": "2026-01-01T00:00:00Z",
+      "workflowExecutionStarted": {
+        "workflowType": "CompensatingWorkflow",
+        "taskQueue": "testsuite",
+        "input": {
+          "payloads": [
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "Im9yZGVyLTIi"
+            }
+          ]
+        },
+        "workflowTaskTimeout": "10s",
+        "identity": "testsuite"
+      }
+    },
+    {
+      "eventId": "2",
+      "eventTime": "2026-01-01T00:00:00.001Z",
+      "workflowTaskScheduled": {
+        "taskQueue": "testsuite",
+        "startToCloseTimeout": "10s",
+        "attempt": 1
+      }
+    },
+    {
+      "eventId": "3",
+      "eventTime": "2026-01-01T00:00:00.002Z",
+      "workflowTaskStarted": {
+        "scheduledEventId": "2",
+        "identity": "testsuite"
+      }
+    },
+    {
+      "eventId": "4",
+      "eventTime": "2026-01-01T00:00:00.003Z",
+      "workflowTaskCompleted": {
+        "scheduledEventId": "2",
+        "startedEventId": "3",
+        "identity": "testsuite"
+      }
+    },
+    {
+      "eventId": "5",
+      "eventTime": "2026-01-01T00:00:00.004Z",
+      "activityTaskScheduled": {
+        "activityId": "1",
+        "activityType": "Reserve",
+        "taskQueue": "testsuite",
+        "input": {
+          "payloads": [
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "Im9yZGVyLTIi"
+            }
+          ]
+        },
+        "startToCloseTimeout": "10s",
+        "retryPolicy": {
+          "initialInterval": "1s",
+          "backoffCoefficient": 2,
+          "maximumAttempts": 5
+        },
+        "workflowTaskCompletedEventId": "4"
+      }
+    },
+    {
+      "eventId": "6",
+      "eventTime": "2026-01-01T00:00:00.005Z",
+      "activityTaskStarted": {
+        "scheduledEventId": "5",
+        "identity": "testsuite",
+        "attempt": 1
+      }
+    },
+    {
+      "eventId": "7",
+      "eventTime": "2026-01-01T00:00:00.006Z",
+      "activityTaskCompleted": {
+        "scheduledEventId": "5",
+        "startedEventId": "6",
+        "result": {
+          "payloads": [
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "ImhvbGQtb3JkZXItMiI="
+            }
+          ]
+        },
+        "identity": "testsuite"
+      }
+    },
+    {
+      "eventId": "8",
+      "eventTime": "2026-01-01T00:00:00.007Z",
+      "workflowTaskScheduled": {
+        "taskQueue": "testsuite",
+        "startToCloseTimeout": "10s",
+        "attempt": 1
+      }
+    },
+    {
+      "eventId": "9",
+      "eventTime": "2026-01-01T00:00:00.008Z",
+      "workflowTaskStarted": {
+        "scheduledEventId": "8",
+        "identity": "testsuite"
+      }
+    },
+    {
+      "eventId": "10",
+      "eventTime": "2026-01-01T00:00:00.009Z",
+      "workflowTaskCompleted": {
+        "scheduledEventId": "8",
+        "startedEventId": "9",
+        "identity": "testsuite"
+      }
+    },
+    {
+      "eventId": "11",
+      "eventTime": "2026-01-01T00:00:00.010Z",
+      "activityTaskScheduled": {
+        "activityId": "2",
+        "activityType": "Decline",
+        "taskQueue": "testsuite",
+        "input": {
+          "payloads": [
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "Im9yZGVyLTIi"
+            }
+          ]
+        },
+        "startToCloseTimeout": "10s",
+        "retryPolicy": {
+          "initialInterval": "1s",
+          "backoffCoefficient": 2,
+          "maximumAttempts": 5
+        },
+        "workflowTaskCompletedEventId": "10"
+      }
+    },
+    {
+      "eventId": "12",
+      "eventTime": "2026-01-01T00:00:00.011Z",
+      "activityTaskStarted": {
+        "scheduledEventId": "11",
+        "identity": "testsuite",
+        "attempt": 1
+      }
+    },
+    {
+      "eventId": "13",
+      "eventTime": "2026-01-01T00:00:00.012Z",
+      "activityTaskFailed": {
+        "scheduledEventId": "11",
+        "startedEventId": "12",
+        "failure": {
+          "message": "card declined for order-2",
+          "type": "CardDeclined",
+          "nonRetryable": true
+        },
+        "identity": "testsuite"
+      }
+    },
+    {
+      "eventId": "14",
+      "eventTime": "2026-01-01T00:00:00.013Z",
+      "workflowTaskScheduled": {
+        "taskQueue": "testsuite",
+        "startToCloseTimeout": "10s",
+        "attempt": 1
+      }
+    },
+    {
+      "eventId": "15",
+      "eventTime": "2026-01-01T00:00:00.014Z",
+      "workflowTaskStarted": {
+        "scheduledEventId": "14",
+        "identity": "testsuite"
+      }
+    },
+    {
+      "eventId": "16",
+      "eventTime": "2026-01-01T00:00:00.015Z",
+      "workflowTaskCompleted": {
+        "scheduledEventId": "14",
+        "startedEventId": "15",
+        "identity": "testsuite"
+      }
+    },
+    {
+      "eventId": "17",
+      "eventTime": "2026-01-01T00:00:00.016Z",
+      "activityTaskScheduled": {
+        "activityId": "3",
+        "activityType": "Release",
+        "taskQueue": "testsuite",
+        "input": {
+          "payloads": [
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "ImhvbGQtb3JkZXItMiI="
+            }
+          ]
+        },
+        "startToCloseTimeout": "10s",
+        "retryPolicy": {
+          "initialInterval": "1s",
+          "backoffCoefficient": 2,
+          "maximumAttempts": 5
+        },
+        "workflowTaskCompletedEventId": "16"
+      }
+    },
+    {
+      "eventId": "18",
+      "eventTime": "2026-01-01T00:00:00.017Z",
+      "activityTaskStarted": {
+        "scheduledEventId": "17",
+        "identity": "testsuite",
+        "attempt": 1
+      }
+    },
+    {
+      "eventId": "19",
+      "eventTime": "2026-01-01T00:00:00.018Z",
+      "activityTaskCompleted": {
+        "scheduledEventId": "17",
+        "startedEventId": "18",
+        "identity": "testsuite"
+      }
+    },
+    {
+      "eventId": "20",
+      "eventTime": "2026-01-01T00:00:00.019Z",
+      "workflowTaskScheduled": {
+        "taskQueue": "testsuite",
+        "startToCloseTimeout": "10s",
+        "attempt": 1
+      }
+    },
+    {
+      "eventId": "21",
+      "eventTime": "2026-01-01T00:00:00.020Z",
+      "workflowTaskStarted": {
+        "scheduledEventId": "20",
+        "identity": "testsuite"
+      }
+    },
+    {
+      "eventId": "22",
+      "eventTime": "2026-01-01T00:00:00.021Z",
+      "workflowTaskCompleted": {
+        "scheduledEventId": "20",
+        "startedEventId": "21",
+        "identity": "testsuite"
+      }
+    },
+    {
+      "eventId": "23",
+      "eventTime": "2026-01-01T00:00:00.022Z",
+      "workflowExecutionFailed": {
+        "failure": {
+          "message": "order order-2: activity Decline (id 2) failed: card declined for order-2 (type: CardDeclined, non-retryable)",
+          "type": "*fmt.wrapError",
+          "cause": {
+            "message": "activity Decline (id 2) failed: card declined for order-2 (type: CardDeclined, non-retryable)",
+            "type": "ActivityError",
+            "cause": {
+              "message": "card declined for order-2",
+              "type": "CardDeclined",
+              "nonRetryable": true
+            }
+          },
+          "generic": true
+        },
+        "workflowTaskCompletedEventId": "22"
+      }
+    }
+  ]
+}

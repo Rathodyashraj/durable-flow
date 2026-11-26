@@ -1,0 +1,24 @@
+version: "2"
+linters:
+  enable:
+    - errcheck
+    - govet
+    - staticcheck
+    - ineffassign
+    - gocritic
+    - depguard
+  settings:
+    errcheck:
+      # Writes to stdout/tabwriter in the CLI; a failed terminal write is not actionable.
+      exclude-functions:
+        - fmt.Fprintf
+        - fmt.Fprintln
+        - fmt.Fprint
+    depguard:
+      rules:
+        history-never-imports-matching:
+          files:
+            - "**/internal/history/**"
+          deny:
+            - pkg: github.com/Rathodyashraj/durable-flow/internal/matching
+              desc: history creates tasks by inserting rows; it must never call the matching engine

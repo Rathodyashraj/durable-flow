@@ -1,0 +1,64 @@
+# Envoy in front of the dfserver replicas (deploy/docker-compose.scale.yml).
+# Workers and clients connect to Envoy; it spreads RPCs — including long
+# polls — over healthy replicas and ejects a dead one within ~2 s.
+static_resources:
+  listeners:
+    - name: rpc
+      address: { socket_address: { address: 0.0.0.0, port_value: 7233 } }
+      filter_chains:
+        - filters:
+            - name: envoy.filters.network.http_connection_manager
+              typed_config:
+                "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
+                stat_prefix: rpc
+                codec_type: AUTO # HTTP/1.1 (curl, JSON) and h2c (gRPC workers)
+                # Long polls: the server answers within 60 s, the SDK gives up
+                # at 70 s. Envoy's defaults (15 s route timeout) would cut them.
+                stream_idle_timeout: 300s
+                request_timeout: 0s
+                route_config:
+                  virtual_hosts:
+                    - name: dfserver
+                      domains: ["*"]
+                      routes:
+                        - match: { prefix: "/" }
+                          route:
+                            cluster: dfserver
+                            timeout: 90s
+                            # Every DurableFlow RPC is idempotent (request IDs,
+                            # fenced task tokens), so retrying on a dead
+                            # replica is safe.
+                            retry_policy:
+                              retry_on: connect-failure,refused-stream,reset,unavailable
+                              num_retries: 2
+                              per_try_timeout: 90s
+                http_filters:
+                  - name: envoy.filters.http.router
+                    typed_config:
+                      "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
+  clusters:
+    - name: dfserver
+      type: STRICT_DNS # every replica of the scaled dfserver service
+      dns_refresh_rate: 2s
+      lb_policy: ROUND_ROBIN
+      typed_extension_protocol_options:
+        envoy.extensions.upstreams.http.v3.HttpProtocolOptions:
+          "@type": type.googleapis.com/envoy.extensions.upstreams.http.v3.HttpProtocolOptions
+          explicit_http_config:
+            http2_protocol_options:
+              connection_keepalive: { interval: 5s, timeout: 3s } # detect dead replicas on idle streams
+      load_assignment:
+        cluster_name: dfserver
+        endpoints:
+          - lb_endpoints:
+              - endpoint: { address: { socket_address: { address: dfserver, port_value: 7233 } } }
+      health_checks:
+        - timeout: 1s
+          interval: 1s
+          unhealthy_threshold: 2
+          healthy_threshold: 1
+          http_health_check: { path: /readyz }
+      common_lb_config:
+        healthy_panic_threshold: { value: 0 } # never send to an unhealthy replica
+admin:
+  address: { socket_address: { address: 0.0.0.0, port_value: 9901 } }

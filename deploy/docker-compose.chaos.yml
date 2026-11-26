@@ -1,0 +1,52 @@
+# Chaos stack: layered on the default file, as its own project with its own
+# ports so it can run next to the dev stack.
+#   docker compose -p durableflow-chaos -f deploy/docker-compose.yml -f deploy/docker-compose.chaos.yml up -d --build --wait
+# test/chaos drives it (make chaos).
+#
+#   dfserver ──toxiproxy:15432──▶ postgres     (latency, connection resets)
+#   workers  ──toxiproxy:17233──▶ dfserver
+#   dfserver is built with -tags chaos and crashes itself at failpoints.
+name: durableflow-chaos
+
+services:
+  postgres:
+    ports: !override ["25432:5432"]
+    command: ["postgres", "-c", "max_connections=300"]
+
+  toxiproxy:
+    image: ghcr.io/shopify/toxiproxy:2.12.0
+    command: ["-host=0.0.0.0", "-config=/config/toxiproxy.json"]
+    volumes: ["./toxiproxy.json:/config/toxiproxy.json:ro"]
+    ports: ["28474:8474"]
+    networks: [app, data]
+
+  dfserver:
+    build: { args: { TAGS: chaos } }
+    init: true # not PID 1: Docker reaps it cleanly and `docker kill` never meets a zombie
+    # Per-hit crash probabilities. Keep them per-hit-small: after a crash the
+    # timer owner fires the whole overdue backlog at once, and a high rate on
+    # after_timer_fire turns that into a crash loop that makes no progress.
+    environment:
+      DF_DB_URL: postgres://df:df@toxiproxy:15432/durableflow?sslmode=disable
+      DF_FAILPOINTS: ${DF_FAILPOINTS-after_claim_commit=0.0005,after_complete_commit=0.0005,after_timer_fire=0.0005,mid_tx=0.0002}
+    ports: !override ["27233:7233"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      toxiproxy: { condition: service_started }
+
+  fakepay:
+    ports: !override ["28090:8090"]
+
+  worker:
+    environment:
+      DF_ADDRESS: http://toxiproxy:17233
+    scale: 2
+    depends_on: [toxiproxy, fakepay]
+
+  loan-worker:
+    build: { context: .., dockerfile: deploy/Dockerfile, args: { TARGET: ./examples/loan_approval/worker } }
+    environment:
+      DF_ADDRESS: http://toxiproxy:17233
+    networks: [app]
+    depends_on: [toxiproxy]
+    restart: unless-stopped

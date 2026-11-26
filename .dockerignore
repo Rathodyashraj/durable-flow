@@ -1,0 +1,7 @@
+.git
+.github
+.claude
+bin
+ui/node_modules
+*.pdf
+DurableFlow-build-plan.md

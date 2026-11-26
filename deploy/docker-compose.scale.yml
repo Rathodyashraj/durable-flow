@@ -1,0 +1,22 @@
+# Scale-out: two dfserver replicas behind Envoy. Layer it on a stack:
+#   docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.scale.yml up -d --build
+# Clients and workers talk to Envoy (port DF_PUBLIC_PORT, default 7233).
+# Replicas are stateless: all state is in Postgres; one replica at a time
+# owns the timers (advisory lock), and another takes over if it dies.
+services:
+  dfserver:
+    ports: !reset []
+    scale: 2
+
+  envoy:
+    image: envoyproxy/envoy:distroless-v1.39.6
+    command: ["-c", "/etc/envoy/envoy.yaml", "--log-level", "warn"]
+    volumes: ["./envoy.yaml:/etc/envoy/envoy.yaml:ro"]
+    ports: ["${DF_PUBLIC_PORT:-7233}:7233", "9901:9901"]
+    networks: [app]
+    depends_on: [dfserver]
+
+  worker:
+    environment:
+      DF_ADDRESS: http://envoy:7233
+    depends_on: [envoy, fakepay]
